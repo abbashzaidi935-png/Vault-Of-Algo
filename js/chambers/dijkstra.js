@@ -144,9 +144,12 @@ export function mount(container, ctx) {
    if (!M.main) {
      const best = cheapestOpen();
      if (S.dist[u] !== S.dist[best]) {
-       const message = M.n[u] === 'C' && M.n[best] === 'B'
-         ? 'Lock B (4%) first. The computer always locks the smallest open stop before it checks C.'
-         : `Smallest open stop is ${M.n[best]} (${S.dist[best]}%).`;
+       let message = `Smallest open stop is ${M.n[best]} (${S.dist[best]}%).`;
+       if (M.n[u] === 'C' && M.n[best] === 'B') {
+         message = 'Lock B (4%) first. The computer always locks the smallest open stop before it checks C.';
+       } else if (u === M.ex && M.n[best] === 'C') {
+         message = 'Lock C (6%) first. 6% is less than Work (7%), so the computer checks C before Work.';
+       }
        S.msg = {t: message, k: ''};
        ctx.audio.error();
        return render();
