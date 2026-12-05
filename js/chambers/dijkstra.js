@@ -73,7 +73,7 @@ export function mount(container, ctx) {
   const controller = new AbortController();
   const listen = (el, type, fn) => el.addEventListener(type, fn, {signal: controller.signal});
   container.innerHTML = `<div id="strip" class="strip" role="status"></div>
-  <div id="setup" hidden>Here, numbers show battery use. Most roads use power. One road gives power back with a <span class="term" tabindex="0" data-tip="An electric car can gain power as it slows down on a hill.">downhill recharge</span> (-5%).</div>
+  <div id="setup" hidden>Here, numbers show battery use. Most roads use power. One road gives power back with a <span class="term" tabindex="0" data-tip="An electric car can gain power as it slows down on a hill.">downhill recharge</span>.</div>
   <div class="workspace">
     <div class="board"><svg id="svg" viewBox="0 0 780 400" preserveAspectRatio="xMidYMid meet"></svg></div>
     <aside class="side"><div class="box"><h2>Map key</h2>
@@ -91,7 +91,7 @@ export function mount(container, ctx) {
     </aside>
   </div>`;
   let M = generate(ctx.rng), S = fresh(), H = [], MAIN = null;
-  function fresh(){const k=M.n.length,s={dist:Array(k).fill(INF),pred:Array(k).fill(-1),locked:Array(k).fill(false),order:[0],beat:{},bp:{},flash:{n:{},e:[]},preview:null,read:'',read2:'',end:null,reveal:false,msg:{t:M.main?'Home is locked at 0 min. Pick a gold stop. Lock it to see its hidden road times.':'Follow the rule: lock the smallest open stop.',k:''}};
+  function fresh(){const k=M.n.length,s={dist:Array(k).fill(INF),pred:Array(k).fill(-1),locked:Array(k).fill(false),order:[0],beat:{},bp:{},flash:{n:{},e:[]},preview:null,read:'',read2:'',end:null,reveal:false,msg:{t:M.main?'Home is locked at 0 min. Lock any gold stop to see its hidden roads. You do not have to stay on one line.':'Follow the rule: lock the smallest open stop.',k:''}};
    s.dist[0]=0;s.locked[0]=true;for(const e of M.g[0]){s.dist[e.v]=e.w;s.pred[e.v]=0}return s}
   const edgeIdx=p=>p.slice(1).map((v,i)=>M.EI.get(p[i]*100+v));
   function route(v){const r=[];let x=v,g=0;while(x>=0&&g++<20){r.unshift(x);x=S.beat[x]!==undefined&&S.bp[x]!==undefined?S.bp[x]:S.pred[x]}return r}
@@ -113,7 +113,7 @@ export function mount(container, ctx) {
     Object.values(imps).forEach(i=>{if(i.from<INF)nt.push(`${n[i.v]} (${i.to} min)`)});beats.forEach(b=>nt.push(`${n[b.v]} (${b.c} min)`));
     nt.forEach(x=>t+=`. Faster path to ${x}`);if(nt.length)t+='.';if(beats.length)k='err'}
    else if (beats.length) {
-     t = 'Locked B (4%) was just beaten by 1%. Locking early broke on the -5% hill.';
+     t = "B was locked at 4%, but C's -5% hill drops it to 1%. The rule broke because a road gave power back.";
      k = 'err';
      s.end = 'battery-break';
    } else {
@@ -123,25 +123,31 @@ export function mount(container, ctx) {
    if(M.main&&u===M.ex)finish()}
   function finish() {
     const time = S.dist[M.ex];
-    const rushed = time > M.sp.cost[M.ex];
-    if (rushed || Object.keys(S.beat).length) {
-      const open = cheapestOpen();
-      const reason = rushed && open >= 0 && S.dist[open] < time
+    const open = cheapestOpen();
+    const cheaperOpen = open >= 0 && S.dist[open] < time;
+    if (time > M.sp.cost[M.ex]) {
+      const reason = cheaperOpen
         ? ` while cheaper stops (like ${M.n[open]} at ${S.dist[open]} min) were still open.`
         : ', but an earlier stop was beaten.';
-      S.end = rushed ? 'rush' : 'flaw';
+      S.end = 'rush';
       S.msg = {t: `Locked Work at ${time} min${reason} Undo or Reset to try again.`, k: 'err'};
       return;
     }
     S.end = 'clear';
     S.reveal = true;
-    S.msg = {t: `Work is locked at ${time} min. You found the fastest route.`, k: 'ok'};
+    const message = cheaperOpen
+      ? `Work is locked at ${time} min (fastest), but cheaper stops (like ${M.n[open]} at ${S.dist[open]} min) were still open. You got lucky.`
+      : `Work is locked at ${time} min. You found the fastest route.`;
+    S.msg = {t: message, k: 'ok'};
   }
   function onNode(u){if(S.end||S.locked[u])return;
    if (!M.main) {
      const best = cheapestOpen();
      if (S.dist[u] !== S.dist[best]) {
-       S.msg = {t: `Smallest open stop is ${M.n[best]} (${S.dist[best]}%).`, k: ''};
+       const message = M.n[u] === 'C' && M.n[best] === 'B'
+         ? 'Lock B (4%) first. The computer always locks the smallest open stop before it checks C.'
+         : `Smallest open stop is ${M.n[best]} (${S.dist[best]}%).`;
+       S.msg = {t: message, k: ''};
        ctx.audio.error();
        return render();
      }
@@ -162,7 +168,7 @@ export function mount(container, ctx) {
     else if(e.w<0&&M.allVisible){k='r';w=3}
     const p=M.P[e.u],q=M.P[e.v],dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
     lines+=`<line class="${cls}" x1="${p[0]+ux*R}" y1="${p[1]+uy*R}" x2="${q[0]-ux*(R+3)}" y2="${q[1]-uy*(R+3)}" stroke="${C[k]}" stroke-width="${w}" stroke-dasharray="${dash}" marker-end="url(#m${k})"/>`;
-    const vis=M.allVisible||s.reveal||s.locked[e.u],b=M.T[i];
+    const vis=(M.allVisible && e.w >= 0)||s.reveal||s.locked[e.u],b=M.T[i];
     badges+=`<rect x="${b[0]-19}" y="${b[1]-10}" width="38" height="20" rx="4" fill="#0A1420" stroke="${C[k]}"/><text x="${b[0]}" y="${b[1]+4.5}" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="${!vis?'#7f95aa':k==='n'?'#D7E2EE':C[k]}">${vis?(M.sfx&&e.w>0?'+':'')+fmt(e.w)+M.sfx:'?'}</text>`});
    for(let i=0;i<M.n.length;i++){const lk=s.locked[i],fr=!lk&&s.dist[i]<INF,bt=s.beat[i]!==undefined,[x,y]=M.P[i];
     let col=bt?C.r:lk?C.t:fr?C.a:'#3a4f66',fill=bt?'#3a1614':lk?'#0f3a40':'#101F30';
