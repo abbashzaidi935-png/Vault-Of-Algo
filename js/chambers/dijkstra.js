@@ -52,7 +52,7 @@ function place(P,E){const placed=[];return E.map((e,i)=>{let best=null,bc=1e9;
   if(c<bc){bc=c;best=[bx,by]}if(!c)break}
  placed.push(best);return best})}
 function mk(P,E,names,note,lite){const g=names.map(()=>[]);E.forEach((e,i)=>g[e.u].push({v:e.v,w:e.w,i}));const EI=new Map();E.forEach((e,i)=>EI.set(e.u*100+e.v,i));const ex=names.length-1;
- const m={n:names,P,E,g,EI,ex,T:place(P,E),note,main:true,sfx:'',allVisible:false,cascade:false};
+ const m={n:names,P,E,g,EI,ex,T:place(P,E),note,main:true,sfx:'',allVisible:false};
  if(!lite){m.sp=shortest(g,'cost');m.hp=shortest(g,'hops');m.gr=greedy(g,ex)}return m}
 function valid(m){const o=m.sp.cost[m.ex];return m.sp.cost.every(c=>c<INF)&&m.hp.cost[m.ex]>=o+3&&(m.gr.dead!==undefined||m.gr.cost>=o+3)}
 export function generate(rng){
@@ -67,7 +67,7 @@ export function generate(rng){
   for(let v=1;v<n;v++)if(!inc[v]){const o=C.filter(c=>c[1]===v);if(o.length){const u=o[Math.floor(rng()*o.length)][0];E.push({u,v,w:w(u,v)})}}
   const m=mk(P,E,names,`attempt ${a}/50`);if(valid(m))return m}
  return mk(LAY[0].map(p=>p.slice()),FB,'ABCDEFGH'.split(''),'fallback map')}
-const SBX=(()=>{const m=mk([[120,200],[380,95],[380,305],[640,200]],[{u:0,v:1,w:4},{u:0,v:2,w:6},{u:1,v:3,w:3},{u:2,v:1,w:-5}],['S','B','C','X'],'',true);m.main=false;m.sfx='%';m.allVisible=true;m.cascade=true;return m})();
+const SBX=(()=>{const m=mk([[120,200],[380,95],[380,305],[640,200]],[{u:0,v:1,w:4},{u:0,v:2,w:6},{u:1,v:3,w:3},{u:2,v:1,w:-5}],['S','B','C','X'],'',true);m.main=false;m.sfx='%';m.allVisible=true;return m})();
 export function mount(container, ctx) {
   const $ = id => container.querySelector('#' + id);
   const controller = new AbortController();
@@ -91,7 +91,7 @@ export function mount(container, ctx) {
     </aside>
   </div>`;
   let M = generate(ctx.rng), S = fresh(), H = [], MAIN = null;
-  function fresh(){const k=M.n.length,s={dist:Array(k).fill(INF),pred:Array(k).fill(-1),locked:Array(k).fill(false),order:[0],beat:{},bp:{},flash:{n:{},e:[]},preview:null,read:'',read2:'',end:null,reveal:false,msg:{t:M.main?'Home is locked at 0 min. Lock any gold stop to see its hidden roads. You do not have to stay on one line.':'Follow the rule: lock the smallest open stop.',k:''}};
+  function fresh(){const k=M.n.length,s={dist:Array(k).fill(INF),pred:Array(k).fill(-1),locked:Array(k).fill(false),order:[0],beat:{},bp:{},flash:{n:{},e:[]},preview:null,read:'',read2:'',end:null,reveal:false,msg:{t:M.main?'Home is locked at 0 min. Lock any gold stop to see its hidden roads. You do not have to stay on one line.':'Smallest open stop is B (4%).',k:''}};
    s.dist[0]=0;s.locked[0]=true;for(const e of M.g[0]){s.dist[e.v]=e.w;s.pred[e.v]=0}return s}
   const edgeIdx=p=>p.slice(1).map((v,i)=>M.EI.get(p[i]*100+v));
   function route(v){const r=[];let x=v,g=0;while(x>=0&&g++<20){r.unshift(x);x=S.beat[x]!==undefined&&S.bp[x]!==undefined?S.bp[x]:S.pred[x]}return r}
@@ -107,17 +107,20 @@ export function mount(container, ctx) {
    const beatIt=(v,c,ei,from)=>{if(c<s.dist[v]&&c<(s.beat[v]===undefined?INF:s.beat[v])){beats.push({v,old:s.dist[v],c});s.beat[v]=c;s.bp[v]=from;s.flash.n[v]=`${fmt(s.dist[v])} → ${fmt(c)}`;s.flash.e.push(ei);return true}return false};
    const relax=(from,cost,e)=>{const v=e.v,c=cost+e.w;if(s.locked[v])return beatIt(v,c,e.i,from);
     if(c<s.dist[v]){s.flash.n[v]=`${fmt(cost)} + ${e.w<0?'('+fmt(e.w)+')':e.w} = ${fmt(c)}`;if(!imps[v])imps[v]={v,from:s.dist[v]};imps[v].to=c;s.dist[v]=c;s.pred[v]=from;s.flash.e.push(e.i)}return false};
-   for(const e of M.g[u]){if(relax(u,s.dist[u],e)&&M.cascade){const bc=s.beat[e.v];for(const f of M.g[e.v])relax(e.v,bc,f)}}
+   for (const edge of M.g[u]) relax(u, s.dist[u], edge);
    let t,k='';
    if(M.main){t=`${names(u)} (${s.dist[u]} min)`;const nt=[];
     Object.values(imps).forEach(i=>{if(i.from<INF)nt.push(`${n[i.v]} (${i.to} min)`)});beats.forEach(b=>nt.push(`${n[b.v]} (${b.c} min)`));
     nt.forEach(x=>t+=`. Faster path to ${x}`);if(nt.length)t+='.';if(beats.length)k='err'}
    else if (beats.length) {
-     t = "B was locked at 4%, but C's -5% hill drops it to 1%. The rule broke because a road gave power back.";
+     t = 'B was locked at 4%, so the computer skips the -5% hill to 1%. Click Work (7%) to finish.';
+     k = 'err';
+   } else if (u === M.ex) {
+     t = 'Work locked at 7%, but the real best trip is 4%. The rule broke on the -5% hill.';
      k = 'err';
      s.end = 'battery-break';
    } else {
-     t = `${names(u)} (${s.dist[u]}%).`;
+     t = 'Smallest open stop is C (6%).';
    }
    s.msg={t,k};
    if(M.main&&u===M.ex)finish()}
@@ -150,9 +153,9 @@ export function mount(container, ctx) {
        } else if (u === M.ex && M.n[best] === 'C') {
          message = 'Lock C (6%) first. 6% is less than Work (7%), so the computer checks C before Work.';
        }
-       S.msg = {t: message, k: ''};
+       $('strip').textContent = message;
        ctx.audio.error();
-       return render();
+       return;
      }
    }
    if(S.dist[u]>=INF){S.msg={t:`You cannot reach ${M.n[u]} yet.`,k:''};ctx.audio.error();return render()}
@@ -174,7 +177,8 @@ export function mount(container, ctx) {
     const vis=(M.allVisible && e.w >= 0)||s.reveal||s.locked[e.u],b=M.T[i];
     badges+=`<rect x="${b[0]-19}" y="${b[1]-10}" width="38" height="20" rx="4" fill="#0A1420" stroke="${C[k]}"/><text x="${b[0]}" y="${b[1]+4.5}" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="${!vis?'#7f95aa':k==='n'?'#D7E2EE':C[k]}">${vis?(M.sfx&&e.w>0?'+':'')+fmt(e.w)+M.sfx:'?'}</text>`});
    for(let i=0;i<M.n.length;i++){const lk=s.locked[i],fr=!lk&&s.dist[i]<INF,bt=s.beat[i]!==undefined,[x,y]=M.P[i];
-    let col=bt?C.r:lk?C.t:fr?C.a:'#3a4f66',fill=bt?'#3a1614':lk?'#0f3a40':'#101F30';
+    const beaten = bt || (s.end === 'battery-break' && i === M.ex);
+    let col=beaten?C.r:lk?C.t:fr?C.a:'#3a4f66',fill=beaten?'#3a1614':lk?'#0f3a40':'#101F30';
     if(optN.has(i)&&!bt){col=C.g;fill='#173a22'}
     const fl=s.flash.n[i]||'',fc=bt&&fl.includes('→')?C.r:C.a,tag=i===0?'HOME':i===M.ex?'WORK':'';
     if (fl) {
@@ -185,7 +189,7 @@ export function mount(container, ctx) {
     }
     nodes+=`<g class="${lk?'':'nd'}" role="button" tabindex="${lk || s.end ? -1 : 0}" aria-label="Stop ${M.n[i]}, ${fmt(s.dist[i])}${M.sfx || ' min'}" data-n="${i}">${i===M.ex?`<circle cx="${x}" cy="${y}" r="${R+5}" fill="none" stroke="${col}" opacity=".5"/>`:''}<circle class="${fl?'nf':''}" cx="${x}" cy="${y}" r="${R}" fill="${fill}" stroke="${col}" stroke-width="2.5"/>
     <text x="${x}" y="${y-3}" text-anchor="middle" font-size="15" font-weight="700" fill="#D7E2EE">${M.n[i]}</text>
-    <text x="${x}" y="${y+14}" text-anchor="middle" class="mono" font-size="12.5" font-weight="700" fill="${bt?C.r:lk?C.t:fr?C.a:'#7f95aa'}">${fmt(s.beat[i] ?? s.dist[i])+M.sfx}</text>
+    <text x="${x}" y="${y+14}" text-anchor="middle" class="mono" font-size="12.5" font-weight="700" fill="${beaten?C.r:lk?C.t:fr?C.a:'#7f95aa'}">${fmt(M.main ? s.beat[i] ?? s.dist[i] : s.dist[i])+M.sfx}</text>
 
     ${tag?`<text x="${x}" y="${y+R+(i===M.ex?20:15)}" text-anchor="middle" class="mono" font-size="10" letter-spacing="1.5" fill="#7f95aa">${tag}</text>`:''}
     ${bt?`<text x="${x}" y="${y+R+(tag?32:15)}" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="${C.r}">Beaten: ${fmt(s.dist[i])}${M.sfx} → ${fmt(s.beat[i])}${M.sfx}</text>`:''}</g>`}
@@ -196,7 +200,7 @@ export function mount(container, ctx) {
    $('bhbox').hidden=!main;$('bh').disabled=s.order.length>1;$('read').textContent=s.read;
    $('cmp').hidden=!(main&&s.end==='clear');$('read2').textContent=s.read2;
    $('take').hidden=!(main&&s.end==='clear');$('sbx').hidden=main;$('undo').disabled=!H.length;
-   if(!main){const done=Object.keys(s.beat).length||s.locked[3];$('sbxmsg').innerHTML=done?'<p style="margin:0">Work now takes 4%: 6% - 5% + 3%. A hill can give power back. A stop you locked may now cost less. One fix is <span class="term" tabindex="0" data-tip="Bellman-Ford checks the roads again so a new shortcut can fix an old total.">re-checking roads</span>, while modern GPS maps <span class="term" tabindex="0" data-tip="Some maps also guess how far the goal is. That helps them find a route sooner.">build on this base</span> to search faster.</p>':'Click stops to lock them. Watch the line above the map.'}}
+   if(!main){const done=s.end==='battery-break';$('sbxmsg').innerHTML=done?'<p style="margin:0">Work stayed stuck at 7% instead of 4% (6% - 5% + 3%). Once B was locked, the computer never updated X. One fix is <span class="term" tabindex="0" data-tip="Bellman-Ford checks the roads again so a new shortcut can fix an old total.">re-checking roads</span>, while modern GPS maps <span class="term" tabindex="0" data-tip="Some maps also guess how far the goal is. That helps them find a route sooner.">build on this base</span> to search faster.</p>':'Click stops to lock them. Watch the line above the map.'}}
   listen($('svg'), 'click',e=>{const g=e.target.closest('[data-n]');if(g)onNode(+g.dataset.n)});
   listen($('reset'), 'click', () => {S=fresh();H=[];render()});
   listen($('undo'), 'click', () => {if(H.length){S=H.pop();render()}});
